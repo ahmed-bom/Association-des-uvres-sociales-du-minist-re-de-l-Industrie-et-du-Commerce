@@ -1,0 +1,54 @@
+[
+  {
+    "title": "ASS Travel — Séjour découverte au Maroc",
+    "category": "travel",
+    "description": "Circuits et séjours organisés par notre agence partenaire AOS-MIC Smart Travel, à des tarifs négociés pour les membres adhérents. Vol, hôtels et excursions inclus selon le programme choisi.",
+    "link": null,
+    "phone": null,
+    "location": null,
+    "startsAt": null,
+    "endsAt": "2027-03-31",
+    "status": "active",
+    "featured": true,
+    "images": ["/img/categories/travel.jpg"]
+  },
+  {
+    "title": "Ma santé — Bilan de santé annuel à prix réduit",
+    "category": "sante",
+    "description": "Bilan complet (analyses, consultation) dans nos centres partenaires, avec une prise en charge avantageuse pour les membres. Présentez votre carte d'adhérent.",
+    "link": null,
+    "phone": null,
+    "location": null,
+    "startsAt": null,
+    "endsAt": "2027-06-30",
+    "status": "active",
+    "featured": true,
+    "images": ["/img/categories/sante.jpg"]
+  },
+  {
+    "title": "Équipement habitat — Électroménager jusqu'à -30 %",
+    "category": "equipement-habitat",
+    "description": "Réfrigérateurs, machines à laver, climatiseurs et petit électroménager des grandes marques, à des prix négociés pour les membres. Livraison et installation selon conditions en magasin.",
+    "link": null,
+    "phone": null,
+    "location": null,
+    "startsAt": null,
+    "endsAt": "2027-02-28",
+    "status": "active",
+    "featured": false,
+    "images": ["/img/categories/equipement-habitat.jpg"]
+  },
+  {
+    "title": "Sport pour tous — Abonnement salle de sport partenaire",
+    "category": "sport",
+    "description": "Accès illimité aux salles partenaires et aux cours collectifs, avec un tarif préférentiel pour les membres et leurs familles.",
+    "link": null,
+    "phone": null,
+    "location": null,
+    "startsAt": null,
+    "endsAt": "2027-12-31",
+    "status": "active",
+    "featured": false,
+    "images": ["/img/categories/sport.jpg"]
+  }
+]

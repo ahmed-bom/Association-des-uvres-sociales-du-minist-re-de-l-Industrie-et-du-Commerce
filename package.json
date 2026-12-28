@@ -8,7 +8,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node scripts/seed.js",
-    "seed:demo": "node scripts/seed-demo.js",
+    "content:sync": "node scripts/sync-content.js",
+    "content:add": "node scripts/add-content.js",
     "invite": "node scripts/make-invite.js"
   },
   "dependencies": {

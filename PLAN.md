@@ -156,18 +156,19 @@ Error shape: `{ error: { code, message, details? } }`
 3. **Phase 2 — Admin core** ✅ invite codes UI, promotion CRUD + image upload (sharp), categories/programmes
 4. **Phase 3 — Member experience** ✅ grid, search/filter/sort, detail page, favorites
 5. **Phase 4 — Polish** ✅ empty/loading/error states, responsive, seed data (`npm run seed:demo`), rebrand AOS-MIC (logo palette + programmes artwork)
-6. **Phase 5 — Launch**: hosting recommendation, HTTPS, backups
+6. **Phase 5 — Launch**: hosting recommendation (Render), HTTPS, auto-bootstrap (admin from env + `content/promotions.json`), CLI content scripts (`content:add`, `content:sync`)
 7. **v2**: email notifications, dark mode, view counters
 
 ## Run It
 
 ```bash
 npm install
-cp .env.example .env            # optional
+cp .env.example .env            # facultatif : ADMIN_EMAIL / ADMIN_PASSWORD / NODE_ENV
+npm run dev                     # http://localhost:3000 — premier démarrage : admin + content/promotions.json chargés automatiquement
 npm run seed -- --email admin@example.com --password "changeme123" --name "Admin"
-npm run seed:demo               # optional: 4 demo offers reusing programme artwork
-npm run dev                     # http://localhost:3000
+npm run content:add -- --title "Offre" --category travel --image photo.jpg --ends 2027-12-31
+npm run content:sync            # resynchronise content/promotions.json vers la base
 npm run invite -- --note "pour Karim"   # generate another invite code
 ```
 
-The seed script creates the first admin account and prints an invite code.
+Le démarrage crée l'admin depuis `ADMIN_EMAIL`/`ADMIN_PASSWORD` (ou `npm run seed`) et imprime un code d'invitation. Le contenu suivi dans `content/` est chargé automatiquement quand la base est vide, donc un simple push vers GitHub le déploie.

@@ -1,7 +1,9 @@
+import fs from 'node:fs';
 import { db } from '../src/db.js';
-import { hashPassword } from '../src/utils/password.js';
-import { createInviteCode } from '../src/services/invites.js';
+import { createAdmin } from '../src/bootstrap.js';
 import { getArg } from '../src/utils/cli.js';
+
+if (fs.existsSync('.env')) process.loadEnvFile('.env');
 
 const email = (getArg('email') || process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 const password = getArg('password') || process.env.ADMIN_PASSWORD || '';
@@ -21,11 +23,7 @@ if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) {
   process.exit(1);
 }
 
-const { lastInsertRowid } = db
-  .prepare("INSERT INTO users (name, email, password_hash, role, status) VALUES (?, ?, ?, 'admin', 'active')")
-  .run(name, email, hashPassword(password));
-
-const code = createInviteCode({ note: 'Code initial (seed)', createdBy: Number(lastInsertRowid) });
+const { code } = createAdmin({ email, password, name });
 
 console.log('Compte admin créé :');
 console.log(`  Email       : ${email}`);

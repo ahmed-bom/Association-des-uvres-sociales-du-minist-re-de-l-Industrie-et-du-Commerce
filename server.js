@@ -9,8 +9,11 @@ import { promotionRoutes } from './src/routes/promotions.js';
 import { loadUser } from './src/middleware/auth.js';
 import { rateLimit } from './src/middleware/rateLimit.js';
 import { uploadPath, uploadsDir } from './src/services/uploads.js';
+import { bootstrap } from './src/bootstrap.js';
 
+if (fs.existsSync('.env')) process.loadEnvFile('.env');
 fs.mkdirSync(uploadsDir, { recursive: true });
+await bootstrap();
 
 const app = new Hono();
 

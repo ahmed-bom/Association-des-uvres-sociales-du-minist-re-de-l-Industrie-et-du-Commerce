@@ -8,3 +8,18 @@ export function getArg(name, fallback = null) {
   }
   return fallback;
 }
+
+export function getArgs(name) {
+  const prefix = `--${name}=`;
+  const values = [];
+  for (let i = 2; i < process.argv.length; i += 1) {
+    const arg = process.argv[i];
+    if (arg.startsWith(prefix)) values.push(arg.slice(prefix.length));
+    else if (arg === `--${name}` && process.argv[i + 1] && !process.argv[i + 1].startsWith('--')) values.push(process.argv[++i]);
+  }
+  return values;
+}
+
+export function hasFlag(name) {
+  return process.argv.includes(`--${name}`);
+}
