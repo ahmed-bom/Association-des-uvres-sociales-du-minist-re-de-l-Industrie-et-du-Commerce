@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offres des membres — AOS-MIC</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Offres des membres</h1>
+        <p id="promotions-count" class="muted">Chargement…</p>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <input id="search" type="search" placeholder="Rechercher une offre, un lieu…" aria-label="Rechercher une offre">
+      <select id="sort" aria-label="Trier les offres">
+        <option value="newest">Les plus récentes</option>
+        <option value="ending">Se terminent bientôt</option>
+      </select>
+    </div>
+    <div class="chips" id="category-chips" role="group" aria-label="Filtrer par programme"></div>
+
+    <div id="featured-wrap" class="hidden">
+      <div class="section-head">
+        <h2>★ À la une</h2>
+      </div>
+      <div class="promo-grid" id="featured-grid"></div>
+      <div class="section-head" style="margin-top: 2rem;">
+        <h2>Toutes les offres</h2>
+      </div>
+    </div>
+    <div class="promo-grid" id="promotions-grid"></div>
+    <div class="empty-state hidden" id="empty-state">
+      <h2>Aucune offre trouvée</h2>
+      <p>Essayez un autre mot-clé ou un autre programme.</p>
+    </div>
+  </main>
+  <footer class="footer" id="footer"></footer>
+  <script type="module">
+    import { initLayout, renderFooter } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { escapeHtml } from '/js/ui.js';
+    import { promoCard, wireFavoriteButtons } from '/js/cards.js';
+
+    renderFooter(document.getElementById('footer'));
+    const user = await initLayout();
+    if (!user) location.replace('/login.html');
+
+    const grid = document.getElementById('promotions-grid');
+    const featuredGrid = document.getElementById('featured-grid');
+    const featuredWrap = document.getElementById('featured-wrap');
+    const emptyState = document.getElementById('empty-state');
+    const count = document.getElementById('promotions-count');
+    const search = document.getElementById('search');
+    const sort = document.getElementById('sort');
+    const chipsEl = document.getElementById('category-chips');
+
+    let categories = [];
+    let activeCategory = new URLSearchParams(location.search).get('category') || '';
+    let current = [];
+
+    wireFavoriteButtons(document, (id, isFav) => {
+      const promo = current.find((p) => p.id === id);
+      if (promo) promo.is_favorite = isFav;
+    });
+
+    function renderChips() {
+      const all = [{ slug: '', name: 'Tous les programmes' }, ...categories];
+      chipsEl.innerHTML = all.map((cat) => `
+        <button type="button" class="chip${cat.slug === activeCategory ? ' active' : ''}" data-slug="${escapeHtml(cat.slug)}">${escapeHtml(cat.name)}</button>
+      `).join('');
+    }
+
+    function render(promotions) {
+      current = promotions;
+      count.textContent = promotions.length === 1 ? '1 offre disponible' : `${promotions.length} offres disponibles`;
+      const featured = promotions.filter((p) => p.featured);
+      const rest = promotions.filter((p) => !p.featured);
+      const searching = search.value.trim() || activeCategory;
+      if (featured.length && !searching) {
+        featuredWrap.classList.remove('hidden');
+        featuredGrid.innerHTML = featured.map(promoCard).join('');
+        grid.innerHTML = rest.map(promoCard).join('');
+      } else {
+        featuredWrap.classList.add('hidden');
+        grid.innerHTML = promotions.map(promoCard).join('');
+      }
+      emptyState.classList.toggle('hidden', promotions.length > 0);
+    }
+
+    async function loadPromotions() {
+      const params = new URLSearchParams();
+      if (search.value.trim()) params.set('q', search.value.trim());
+      if (activeCategory) params.set('category', activeCategory);
+      params.set('sort', sort.value);
+      try {
+        const { promotions } = await api.get(`/api/promotions?${params}`);
+        render(promotions);
+      } catch (err) {
+        count.textContent = '';
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        emptyState.querySelector('p').textContent = err.message;
+      }
+    }
+
+    try {
+      ({ categories } = await api.get('/api/categories'));
+    } catch {
+      categories = [];
+    }
+    renderChips();
+    chipsEl.addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-slug]');
+      if (!chip) return;
+      activeCategory = chip.dataset.slug;
+      renderChips();
+      loadPromotions();
+    });
+
+    let debounce;
+    search.addEventListener('input', () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(loadPromotions, 300);
+    });
+    sort.addEventListener('change', loadPromotions);
+
+    await loadPromotions();
+  </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon compte — AOS-MIC</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Mon compte</h1>
+        <p>Vos informations de membre.</p>
+      </div>
+    </div>
+    <div class="card panel" id="account-card">
+      <div class="field">
+        <label>Nom</label>
+        <div id="account-name" class="muted">…</div>
+      </div>
+      <div class="field">
+        <label>Adresse email</label>
+        <div id="account-email" class="muted">…</div>
+      </div>
+      <div class="field">
+        <label>Rôle</label>
+        <div id="account-role"></div>
+      </div>
+      <div class="field">
+        <label>Membre depuis</label>
+        <div id="account-since" class="muted">…</div>
+      </div>
+      <div class="detail-actions" style="flex-direction: row; flex-wrap: wrap;">
+        <a class="btn btn-primary" href="/promotions.html">Voir les offres</a>
+        <a class="btn btn-ghost" href="/favorites.html">Mes favoris</a>
+        <button class="btn btn-ghost" id="logout-btn" type="button">Se déconnecter</button>
+      </div>
+    </div>
+  </main>
+  <footer class="footer" id="footer"></footer>
+  <script type="module">
+    import { initLayout, renderFooter } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { formatDate } from '/js/ui.js';
+
+    renderFooter(document.getElementById('footer'));
+    const user = await initLayout();
+    if (!user) location.replace('/login.html');
+
+    document.getElementById('account-name').textContent = user.name;
+    document.getElementById('account-email').textContent = user.email;
+    document.getElementById('account-role').innerHTML = user.role === 'admin'
+      ? '<span class="badge badge-primary">Administrateur</span>'
+      : '<span class="badge badge-muted">Membre</span>';
+    document.getElementById('account-since').textContent = formatDate(user.created_at);
+
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await api.post('/api/auth/logout').catch(() => {});
+      location.href = '/';
+    });
+  </script>
+</body>
+</html>

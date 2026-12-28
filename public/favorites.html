@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mes favoris — AOS-MIC</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Mes favoris</h1>
+        <p id="fav-count" class="muted">Chargement…</p>
+      </div>
+    </div>
+    <div class="promo-grid" id="fav-grid"></div>
+    <div class="empty-state hidden" id="empty-state">
+      <h2>Aucun favori pour le moment</h2>
+      <p>Touchez le cœur ♡ sur une offre pour la retrouver ici.</p>
+      <p><a class="btn btn-primary" href="/promotions.html">Découvrir les offres</a></p>
+    </div>
+  </main>
+  <footer class="footer" id="footer"></footer>
+  <script type="module">
+    import { initLayout, renderFooter } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { promoCard, wireFavoriteButtons } from '/js/cards.js';
+
+    renderFooter(document.getElementById('footer'));
+    const user = await initLayout();
+    if (!user) location.replace('/login.html');
+
+    const grid = document.getElementById('fav-grid');
+    const emptyState = document.getElementById('empty-state');
+    const count = document.getElementById('fav-count');
+
+    function render(promotions) {
+      count.textContent = promotions.length === 1 ? '1 offre favorite' : `${promotions.length} offres favorites`;
+      grid.innerHTML = promotions.map(promoCard).join('');
+      emptyState.classList.toggle('hidden', promotions.length > 0);
+    }
+
+    wireFavoriteButtons(document, (id, isFav) => {
+      if (!isFav) {
+        const card = grid.querySelector(`[data-fav="${id}"]`)?.closest('.promo-card');
+        card?.remove();
+        const remaining = grid.querySelectorAll('.promo-card').length;
+        count.textContent = remaining === 1 ? '1 offre favorite' : `${remaining} offres favorites`;
+        emptyState.classList.toggle('hidden', remaining > 0);
+      }
+    });
+
+    try {
+      const { promotions } = await api.get('/api/favorites');
+      render(promotions);
+    } catch (err) {
+      count.textContent = err.message;
+    }
+  </script>
+</body>
+</html>

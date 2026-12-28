@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Programmes — AOS-MIC</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Programmes de l'association</h1>
+        <p>Les منظومات affichées sur la page d'accueil et utilisées pour filtrer les offres.</p>
+      </div>
+      <button class="btn btn-accent" id="new-btn" type="button">+ Nouveau programme</button>
+    </div>
+
+    <nav class="subnav" aria-label="Administration">
+      <a href="/admin/promotions.html">Offres</a>
+      <a href="/admin/categories.html" class="active">Programmes</a>
+      <a href="/admin/invites.html">Invitations</a>
+      <a href="/admin/users.html">Utilisateurs</a>
+    </nav>
+
+    <section class="card panel hidden" id="form-card">
+      <h2 id="form-title" style="margin-top: 0;">Nouveau programme</h2>
+      <form id="cat-form" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">Nom *</label>
+            <input id="name" name="name" type="text" required>
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="nameAr">Nom en arabe</label>
+            <input id="nameAr" name="nameAr" type="text" dir="rtl" lang="ar">
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="slug">Slug (optionnel)</label>
+            <input id="slug" name="slug" type="text" placeholder="généré depuis le nom">
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="sortOrder">Ordre d'affichage</label>
+            <input id="sortOrder" name="sortOrder" type="number" min="0" max="999" value="0">
+            <span class="error"></span>
+          </div>
+          <div class="field full">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" rows="2"></textarea>
+            <span class="error"></span>
+          </div>
+          <div class="field full">
+            <label for="image">Image du programme</label>
+            <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
+            <span class="error"></span>
+          </div>
+        </div>
+        <p class="form-error hidden" id="form-error" role="alert"></p>
+        <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+          <button class="btn btn-primary" type="submit" id="save-btn">Enregistrer</button>
+          <button class="btn btn-ghost" type="button" id="cancel-btn">Annuler</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>Programme</th><th>Slug</th><th>Ordre</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="cats-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <footer class="footer" id="footer"></footer>
+  <script type="module">
+    import { initLayout, renderFooter } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { clearFieldErrors, escapeHtml, setFieldError, toast } from '/js/ui.js';
+
+    renderFooter(document.getElementById('footer'));
+    const me = await initLayout();
+    if (!me) location.replace('/login.html');
+    if (me.role !== 'admin') location.replace('/promotions.html');
+
+    const body = document.getElementById('cats-body');
+    const formCard = document.getElementById('form-card');
+    const form = document.getElementById('cat-form');
+    const formError = document.getElementById('form-error');
+    const saveBtn = document.getElementById('save-btn');
+    let editingId = null;
+    let current = [];
+
+    function render(categories) {
+      current = categories;
+      if (!categories.length) {
+        body.innerHTML = '<tr><td colspan="5" class="muted">Aucun programme.</td></tr>';
+        return;
+      }
+      body.innerHTML = categories.map((cat) => `
+        <tr>
+          <td>${cat.image ? `<img class="table-thumb" src="${escapeHtml(cat.image)}" alt="">` : ''}</td>
+          <td>
+            <strong>${escapeHtml(cat.name)}</strong>
+            ${cat.name_ar ? `<br><span class="ar muted" lang="ar">${escapeHtml(cat.name_ar)}</span>` : ''}
+            ${cat.description ? `<br><span class="muted">${escapeHtml(cat.description)}</span>` : ''}
+          </td>
+          <td><code>${escapeHtml(cat.slug)}</code></td>
+          <td>${cat.sort_order}</td>
+          <td style="white-space: nowrap;">
+            <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${cat.id}">Modifier</button>
+            <button class="btn btn-danger btn-sm" data-action="delete" data-id="${cat.id}">Supprimer</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    async function loadCategories() {
+      const { categories } = await api.get('/api/categories');
+      render(categories);
+    }
+
+    function openForm(cat = null) {
+      editingId = cat?.id ?? null;
+      document.getElementById('form-title').textContent = cat ? 'Modifier le programme' : 'Nouveau programme';
+      form.reset();
+      form.elements.sortOrder.value = cat?.sort_order ?? 0;
+      formError.classList.add('hidden');
+      clearFieldErrors(form);
+      if (cat) {
+        form.elements.name.value = cat.name;
+        form.elements.nameAr.value = cat.name_ar || '';
+        form.elements.slug.value = cat.slug;
+        form.elements.description.value = cat.description || '';
+      }
+      formCard.classList.remove('hidden');
+      formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function closeForm() {
+      formCard.classList.add('hidden');
+      editingId = null;
+    }
+
+    document.getElementById('new-btn').addEventListener('click', () => openForm());
+    document.getElementById('cancel-btn').addEventListener('click', closeForm);
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearFieldErrors(form);
+      formError.classList.add('hidden');
+      saveBtn.disabled = true;
+      try {
+        const formData = new FormData(form);
+        if (editingId) await api.patchForm(`/api/admin/categories/${editingId}`, formData);
+        else await api.postForm('/api/admin/categories', formData);
+        toast(editingId ? 'Programme mis à jour.' : 'Programme créé.', 'success');
+        closeForm();
+        await loadCategories();
+      } catch (err) {
+        if (err.details) {
+          for (const detail of err.details) setFieldError(form, detail.field, detail.message);
+          formError.textContent = 'Corrigez les champs en rouge.';
+        } else {
+          formError.textContent = err.message;
+        }
+        formError.classList.remove('hidden');
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    body.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      const id = Number(button.dataset.id);
+      if (button.dataset.action === 'edit') {
+        const cat = current.find((c) => c.id === id);
+        if (cat) openForm(cat);
+        return;
+      }
+      if (!confirm('Supprimer ce programme ? Les offres liées garderont leur contenu sans catégorie.')) return;
+      button.disabled = true;
+      try {
+        await api.delete(`/api/admin/categories/${id}`);
+        toast('Programme supprimé.', 'success');
+        if (editingId === id) closeForm();
+        await loadCategories();
+      } catch (err) {
+        toast(err.message, 'error');
+        button.disabled = false;
+      }
+    });
+
+    await loadCategories();
+  </script>
+</body>
+</html>

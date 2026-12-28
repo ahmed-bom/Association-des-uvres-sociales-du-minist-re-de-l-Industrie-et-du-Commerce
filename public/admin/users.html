@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestion des utilisateurs — AOS-MIC</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Gestion des utilisateurs</h1>
+        <p id="users-count" class="muted">Chargement…</p>
+      </div>
+    </div>
+
+    <nav class="subnav" aria-label="Administration">
+      <a href="/admin/promotions.html">Offres</a>
+      <a href="/admin/categories.html">Programmes</a>
+      <a href="/admin/invites.html">Invitations</a>
+      <a href="/admin/users.html" class="active">Utilisateurs</a>
+    </nav>
+
+    <div class="card">
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Rechercher par nom ou email…" aria-label="Rechercher un utilisateur">
+        <select id="status-filter" aria-label="Filtrer par statut">
+          <option value="">Tous les statuts</option>
+          <option value="active">Actifs</option>
+          <option value="disabled">Désactivés</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>Email</th>
+              <th>Rôle</th>
+              <th>Statut</th>
+              <th>Inscrit le</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <footer class="footer" id="footer"></footer>
+  <script type="module">
+    import { initLayout, renderFooter } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { toast, formatDate, escapeHtml } from '/js/ui.js';
+
+    renderFooter(document.getElementById('footer'));
+    const me = await initLayout();
+    if (!me) location.replace('/login.html');
+    if (me.role !== 'admin') location.replace('/promotions.html');
+
+    const body = document.getElementById('users-body');
+    const count = document.getElementById('users-count');
+    const search = document.getElementById('search');
+    const statusFilter = document.getElementById('status-filter');
+
+    function roleBadge(role) {
+      return role === 'admin'
+        ? '<span class="badge badge-primary">Admin</span>'
+        : '<span class="badge badge-muted">Membre</span>';
+    }
+
+    function statusBadge(status) {
+      return status === 'active'
+        ? '<span class="badge badge-success">Actif</span>'
+        : '<span class="badge badge-danger">Désactivé</span>';
+    }
+
+    function render(users) {
+      count.textContent = users.length === 1 ? '1 utilisateur' : `${users.length} utilisateurs`;
+      if (!users.length) {
+        body.innerHTML = '<tr><td colspan="6" class="muted">Aucun utilisateur trouvé.</td></tr>';
+        return;
+      }
+      body.innerHTML = users.map((user) => {
+        const isMe = user.id === me.id;
+        const action = isMe
+          ? '<span class="muted">(vous)</span>'
+          : user.status === 'active'
+            ? `<button class="btn btn-danger btn-sm" data-action="disable" data-id="${user.id}">Désactiver</button>`
+            : `<button class="btn btn-ghost btn-sm" data-action="enable" data-id="${user.id}">Réactiver</button>`;
+        return `
+          <tr>
+            <td>${escapeHtml(user.name)}</td>
+            <td>${escapeHtml(user.email)}</td>
+            <td>${roleBadge(user.role)}</td>
+            <td>${statusBadge(user.status)}</td>
+            <td>${formatDate(user.created_at)}</td>
+            <td>${action}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    async function loadUsers() {
+      const params = new URLSearchParams();
+      if (search.value.trim()) params.set('q', search.value.trim());
+      if (statusFilter.value) params.set('status', statusFilter.value);
+      const { users } = await api.get(`/api/admin/users?${params}`);
+      render(users);
+    }
+
+    body.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      const id = Number(button.dataset.id);
+      const status = button.dataset.action === 'disable' ? 'disabled' : 'active';
+      button.disabled = true;
+      try {
+        await api.patch(`/api/admin/users/${id}`, { status });
+        toast(status === 'disabled' ? 'Utilisateur désactivé.' : 'Utilisateur réactivé.', 'success');
+        await loadUsers();
+      } catch (err) {
+        toast(err.message, 'error');
+        button.disabled = false;
+      }
+    });
+
+    let debounce;
+    search.addEventListener('input', () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(loadUsers, 300);
+    });
+    statusFilter.addEventListener('change', loadUsers);
+
+    await loadUsers();
+  </script>
+</body>
+</html>

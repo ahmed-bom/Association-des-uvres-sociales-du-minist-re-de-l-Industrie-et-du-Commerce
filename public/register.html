@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Créer un compte — AOS-MIC</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main class="container auth-wrap">
+    <div class="card auth-card">
+      <h1>Créer un compte</h1>
+      <p class="subtitle">L'espace AOS-MIC est réservé aux membres adhérents : un code d'invitation est requis.</p>
+      <form id="register-form" novalidate>
+        <div class="field">
+          <label for="name">Nom</label>
+          <input id="name" name="name" type="text" autocomplete="name" required>
+          <span class="error"></span>
+        </div>
+        <div class="field">
+          <label for="email">Adresse email</label>
+          <input id="email" name="email" type="email" autocomplete="email" required>
+          <span class="error"></span>
+        </div>
+        <div class="field">
+          <label for="password">Mot de passe</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+          <span class="error"></span>
+        </div>
+        <div class="field">
+          <label for="inviteCode">Code d'invitation</label>
+          <input id="inviteCode" name="inviteCode" type="text" autocomplete="off" placeholder="XXXX-XXXX-XXXX" required>
+          <span class="error"></span>
+        </div>
+        <p class="form-error hidden" id="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit">Créer mon compte</button>
+      </form>
+      <p class="auth-footer">Déjà membre ? <a href="/login.html">Se connecter</a></p>
+    </div>
+  </main>
+  <script type="module">
+    import { initLayout } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { setFieldError, clearFieldErrors } from '/js/ui.js';
+
+    const user = await initLayout();
+    if (user) location.replace(user.role === 'admin' ? '/admin/promotions.html' : '/promotions.html');
+
+    const form = document.getElementById('register-form');
+    const formError = document.getElementById('form-error');
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearFieldErrors(form);
+      formError.classList.add('hidden');
+      submitBtn.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        await api.post('/api/auth/register', data);
+        location.replace('/promotions.html');
+      } catch (err) {
+        if (err.details) {
+          for (const detail of err.details) setFieldError(form, detail.field, detail.message);
+          formError.textContent = 'Corrigez les champs en rouge.';
+        } else {
+          formError.textContent = err.message;
+        }
+        formError.classList.remove('hidden');
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

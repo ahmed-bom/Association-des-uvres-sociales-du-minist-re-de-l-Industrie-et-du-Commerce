@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invitations — AOS-MIC</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Codes d'invitation</h1>
+        <p>Chaque code est à usage unique et active immédiatement le compte du membre.</p>
+      </div>
+    </div>
+
+    <nav class="subnav" aria-label="Administration">
+      <a href="/admin/promotions.html">Offres</a>
+      <a href="/admin/categories.html">Programmes</a>
+      <a href="/admin/invites.html" class="active">Invitations</a>
+      <a href="/admin/users.html">Utilisateurs</a>
+    </nav>
+
+    <section class="card panel">
+      <h2 style="margin-top: 0;">Générer un code</h2>
+      <div class="code-box hidden" id="new-code"></div>
+      <form id="invite-form" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="note">Note (optionnel)</label>
+            <input id="note" name="note" type="text" placeholder="Pour qui est ce code ?">
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="expiresAt">Expire le (optionnel)</label>
+            <input id="expiresAt" name="expiresAt" type="date">
+            <span class="error"></span>
+          </div>
+        </div>
+        <p class="form-error hidden" id="form-error" role="alert"></p>
+        <button class="btn btn-accent" type="submit" id="generate-btn">Générer un code</button>
+      </form>
+    </section>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Note</th><th>Statut</th><th>Créé le</th><th>Expire le</th><th>Utilisé par</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="invites-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <footer class="footer" id="footer"></footer>
+  <script type="module">
+    import { initLayout, renderFooter } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { escapeHtml, formatDate, toast } from '/js/ui.js';
+
+    renderFooter(document.getElementById('footer'));
+    const me = await initLayout();
+    if (!me) location.replace('/login.html');
+    if (me.role !== 'admin') location.replace('/promotions.html');
+
+    const body = document.getElementById('invites-body');
+    const form = document.getElementById('invite-form');
+    const formError = document.getElementById('form-error');
+    const generateBtn = document.getElementById('generate-btn');
+    const newCodeEl = document.getElementById('new-code');
+
+    function statusBadge(invite) {
+      if (invite.status === 'used') return '<span class="badge badge-muted">Utilisé</span>';
+      if (invite.status === 'expired') return '<span class="badge badge-danger">Expiré</span>';
+      return '<span class="badge badge-success">Disponible</span>';
+    }
+
+    function render(invites) {
+      if (!invites.length) {
+        body.innerHTML = '<tr><td colspan="6" class="muted">Aucun code d\'invitation pour le moment.</td></tr>';
+        return;
+      }
+      body.innerHTML = invites.map((invite) => `
+        <tr>
+          <td>${escapeHtml(invite.note || '—')}</td>
+          <td>${statusBadge(invite)}</td>
+          <td>${formatDate(invite.created_at)}</td>
+          <td>${invite.expires_at ? formatDate(invite.expires_at) : '<span class="muted">Jamais</span>'}</td>
+          <td>${invite.used_by_name ? `${escapeHtml(invite.used_by_name)}<br><span class="muted">${escapeHtml(invite.used_by_email || '')}</span>` : '<span class="muted">—</span>'}</td>
+          <td>${invite.status === 'available' ? `<button class="btn btn-danger btn-sm" data-action="revoke" data-id="${invite.id}">Révoquer</button>` : '<span class="muted">—</span>'}</td>
+        </tr>`).join('');
+    }
+
+    async function loadInvites() {
+      const { invites } = await api.get('/api/admin/invites');
+      render(invites);
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      formError.classList.add('hidden');
+      generateBtn.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        if (!data.expiresAt) delete data.expiresAt;
+        const { code } = await api.post('/api/admin/invites', data);
+        newCodeEl.textContent = code;
+        newCodeEl.classList.remove('hidden');
+        toast('Code généré — copiez-le maintenant, il ne sera plus affiché.', 'success');
+        form.reset();
+        await loadInvites();
+      } catch (err) {
+        formError.textContent = err.message;
+        formError.classList.remove('hidden');
+      } finally {
+        generateBtn.disabled = false;
+      }
+    });
+
+    body.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-action="revoke"]');
+      if (!button) return;
+      if (!confirm('Révoquer ce code d\'invitation ?')) return;
+      button.disabled = true;
+      try {
+        await api.delete(`/api/admin/invites/${button.dataset.id}`);
+        toast('Invitation révoquée.', 'success');
+        await loadInvites();
+      } catch (err) {
+        toast(err.message, 'error');
+        button.disabled = false;
+      }
+    });
+
+    await loadInvites();
+  </script>
+</body>
+</html>

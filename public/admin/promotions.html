@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestion des offres — AOS-MIC</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Gestion des offres</h1>
+        <p>Créez et gérez les promotions des programmes.</p>
+      </div>
+      <button class="btn btn-accent" id="new-btn" type="button">+ Nouvelle offre</button>
+    </div>
+
+    <nav class="subnav" aria-label="Administration">
+      <a href="/admin/promotions.html" class="active">Offres</a>
+      <a href="/admin/categories.html">Programmes</a>
+      <a href="/admin/invites.html">Invitations</a>
+      <a href="/admin/users.html">Utilisateurs</a>
+    </nav>
+
+    <section class="card panel hidden" id="form-card">
+      <h2 id="form-title" style="margin-top: 0;">Nouvelle offre</h2>
+      <form id="promo-form" novalidate>
+        <div class="form-grid">
+          <div class="field full">
+            <label for="title">Titre *</label>
+            <input id="title" name="title" type="text" required>
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="categoryId">Programme</label>
+            <select id="categoryId" name="categoryId"><option value="">Aucun</option></select>
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="status">Statut</label>
+            <select id="status" name="status">
+              <option value="draft">Brouillon</option>
+              <option value="active">Active</option>
+              <option value="archived">Archivée</option>
+            </select>
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="startsAt">Début</label>
+            <input id="startsAt" name="startsAt" type="datetime-local">
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="endsAt">Fin</label>
+            <input id="endsAt" name="endsAt" type="datetime-local">
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="link">Lien</label>
+            <input id="link" name="link" type="text" placeholder="https://…">
+            <span class="error"></span>
+          </div>
+          <div class="field">
+            <label for="phone">Téléphone</label>
+            <input id="phone" name="phone" type="tel">
+            <span class="error"></span>
+          </div>
+          <div class="field full">
+            <label for="location">Lieu</label>
+            <input id="location" name="location" type="text">
+            <span class="error"></span>
+          </div>
+          <div class="field full">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" rows="4"></textarea>
+            <span class="error"></span>
+          </div>
+          <div class="field full check-field">
+            <input id="featured" name="featured" type="checkbox">
+            <label for="featured">Mettre à la une ★</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="images">Images (6 maximum)</label>
+          <input id="images" name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+          <span class="error"></span>
+        </div>
+        <div class="thumb-row" id="existing-images"></div>
+
+        <p class="form-error hidden" id="form-error" role="alert"></p>
+        <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+          <button class="btn btn-primary" type="submit" id="save-btn">Enregistrer</button>
+          <button class="btn btn-ghost" type="button" id="cancel-btn">Annuler</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="card">
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Rechercher une offre…" aria-label="Rechercher une offre">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>Titre</th><th>Programme</th><th>Statut</th><th>Fin</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="promos-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <footer class="footer" id="footer"></footer>
+  <script type="module">
+    import { initLayout, renderFooter } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { clearFieldErrors, escapeHtml, formatDate, setFieldError, toast, toDateTimeLocalValue } from '/js/ui.js';
+    import { statusBadge } from '/js/cards.js';
+
+    renderFooter(document.getElementById('footer'));
+    const me = await initLayout();
+    if (!me) location.replace('/login.html');
+    if (me.role !== 'admin') location.replace('/promotions.html');
+
+    const body = document.getElementById('promos-body');
+    const search = document.getElementById('search');
+    const formCard = document.getElementById('form-card');
+    const form = document.getElementById('promo-form');
+    const formError = document.getElementById('form-error');
+    const saveBtn = document.getElementById('save-btn');
+    const existingImagesEl = document.getElementById('existing-images');
+    let editingId = null;
+    let currentImages = [];
+
+    const { categories } = await api.get('/api/categories').catch(() => ({ categories: [] }));
+    document.getElementById('categoryId').innerHTML =
+      '<option value="">Aucun</option>' +
+      categories.map((cat) => `<option value="${cat.id}">${escapeHtml(cat.name)}</option>`).join('');
+
+    function render(promotions) {
+      if (!promotions.length) {
+        body.innerHTML = '<tr><td colspan="6" class="muted">Aucune offre. Cliquez sur « Nouvelle offre » pour commencer.</td></tr>';
+        return;
+      }
+      body.innerHTML = promotions.map((p) => `
+        <tr>
+          <td>${p.cover ? `<img class="table-thumb" src="${escapeHtml(p.cover)}" alt="">` : ''}</td>
+          <td>${escapeHtml(p.title)} ${p.featured ? '<span class="badge badge-featured">★</span>' : ''}</td>
+          <td>${p.category ? escapeHtml(p.category.name) : '<span class="muted">—</span>'}</td>
+          <td>${statusBadge(p)}</td>
+          <td>${p.ends_at ? formatDate(p.ends_at) : '<span class="muted">—</span>'}</td>
+          <td style="white-space: nowrap;">
+            <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${p.id}">Modifier</button>
+            <button class="btn btn-danger btn-sm" data-action="delete" data-id="${p.id}">Supprimer</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    async function loadPromotions() {
+      const params = new URLSearchParams();
+      if (search.value.trim()) params.set('q', search.value.trim());
+      const { promotions } = await api.get(`/api/admin/promotions?${params}`);
+      render(promotions);
+      return promotions;
+    }
+
+    function renderExistingImages() {
+      existingImagesEl.innerHTML = currentImages.map((img) => `
+        <div class="thumb-item">
+          <img src="${escapeHtml(img.url)}" alt="">
+          <button type="button" data-remove-image="${img.id}" aria-label="Retirer cette image">×</button>
+        </div>`).join('');
+    }
+
+    function openForm(promo = null) {
+      editingId = promo?.id ?? null;
+      currentImages = promo?.images ?? [];
+      document.getElementById('form-title').textContent = promo ? 'Modifier l\'offre' : 'Nouvelle offre';
+      form.reset();
+      formError.classList.add('hidden');
+      clearFieldErrors(form);
+      if (promo) {
+        form.elements.title.value = promo.title;
+        form.elements.description.value = promo.description || '';
+        form.elements.link.value = promo.link || '';
+        form.elements.phone.value = promo.phone || '';
+        form.elements.location.value = promo.location || '';
+        form.elements.categoryId.value = promo.category?.id ?? '';
+        form.elements.status.value = promo.status;
+        form.elements.startsAt.value = toDateTimeLocalValue(promo.starts_at);
+        form.elements.endsAt.value = toDateTimeLocalValue(promo.ends_at);
+        form.elements.featured.checked = promo.featured;
+      }
+      renderExistingImages();
+      formCard.classList.remove('hidden');
+      formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function closeForm() {
+      formCard.classList.add('hidden');
+      editingId = null;
+    }
+
+    document.getElementById('new-btn').addEventListener('click', () => openForm());
+    document.getElementById('cancel-btn').addEventListener('click', closeForm);
+
+    existingImagesEl.addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-remove-image]');
+      if (!button || !editingId) return;
+      button.disabled = true;
+      try {
+        await api.delete(`/api/admin/promotions/${editingId}/images/${button.dataset.removeImage}`);
+        currentImages = currentImages.filter((img) => img.id !== Number(button.dataset.removeImage));
+        renderExistingImages();
+        toast('Image retirée.', 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+        button.disabled = false;
+      }
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearFieldErrors(form);
+      formError.classList.add('hidden');
+      saveBtn.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        data.featured = form.elements.featured.checked;
+        delete data.images;
+        let saved;
+        if (editingId) {
+          ({ promotion: saved } = await api.patch(`/api/admin/promotions/${editingId}`, data));
+        } else {
+          ({ promotion: saved } = await api.post('/api/admin/promotions', data));
+        }
+        const files = [...form.elements.images.files];
+        if (files.length) {
+          const formData = new FormData();
+          files.forEach((file) => formData.append('images', file));
+          ({ promotion: saved } = await api.postForm(`/api/admin/promotions/${saved.id}/images`, formData));
+        }
+        toast(editingId ? 'Offre mise à jour.' : 'Offre créée.', 'success');
+        closeForm();
+        await loadPromotions();
+      } catch (err) {
+        if (err.details) {
+          for (const detail of err.details) setFieldError(form, detail.field, detail.message);
+          formError.textContent = 'Corrigez les champs en rouge.';
+        } else {
+          formError.textContent = err.message;
+        }
+        formError.classList.remove('hidden');
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    body.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      const id = Number(button.dataset.id);
+      if (button.dataset.action === 'edit') {
+        const { promotions } = await api.get('/api/admin/promotions');
+        const promo = promotions.find((p) => p.id === id);
+        if (promo) openForm(promo);
+        return;
+      }
+      if (!confirm('Supprimer définitivement cette offre ?')) return;
+      button.disabled = true;
+      try {
+        await api.delete(`/api/admin/promotions/${id}`);
+        toast('Offre supprimée.', 'success');
+        if (editingId === id) closeForm();
+        await loadPromotions();
+      } catch (err) {
+        toast(err.message, 'error');
+        button.disabled = false;
+      }
+    });
+
+    let debounce;
+    search.addEventListener('input', () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(loadPromotions, 300);
+    });
+
+    await loadPromotions();
+  </script>
+</body>
+</html>

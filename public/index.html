@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AOS-MIC — جمعية الأعمال الاجتماعية | Offres réservées aux membres</title>
+  <meta name="description" content="Espace privé des membres de l'Association des Œuvres Sociales du Ministère de l'Industrie et du Commerce : promotions santé, sport, voyages, habitat et plus.">
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main>
+    <section class="hero container">
+      <img class="hero-logo" src="/img/LOGO.png" alt="جمعية الأعمال الاجتماعية لوزارة الصناعة والتجارة">
+      <p class="hero-ar ar" lang="ar">جمعية الأعمال الاجتماعية لوزارة الصناعة والتجارة</p>
+      <h1>Les avantages des membres, réunis au même endroit.</h1>
+      <p>Association des Œuvres Sociales du Ministère de l'Industrie et du Commerce — un espace privé réservé aux adhérents : découvrez les offres de nos programmes (santé, sport, voyages, habitat…), vérifiées et mises à jour par l'association.</p>
+      <div class="hero-actions" id="hero-actions">
+        <a class="btn btn-accent" href="/register.html">Créer un compte</a>
+        <a class="btn btn-ghost" href="/login.html">Se connecter</a>
+      </div>
+      <div class="hero-rule" aria-hidden="true"></div>
+    </section>
+
+    <section class="container section">
+      <div class="section-head">
+        <h2>Nos programmes <span class="ar" lang="ar">(منظومات)</span></h2>
+        <p>Onze programmes au service des membres adhérents.</p>
+      </div>
+      <div class="cat-grid" id="categories-grid">
+        <p class="muted">Chargement…</p>
+      </div>
+    </section>
+
+    <section class="container steps">
+      <div class="card step">
+        <div class="step-num">1</div>
+        <h3>Recevez un code</h3>
+        <p>Les comptes se créent avec un code d'invitation délivré par un administrateur de l'association.</p>
+      </div>
+      <div class="card step">
+        <div class="step-num">2</div>
+        <h3>Créez votre compte</h3>
+        <p>Inscription en moins d'une minute, votre accès est actif immédiatement.</p>
+      </div>
+      <div class="card step">
+        <div class="step-num">3</div>
+        <h3>Profitez des offres</h3>
+        <p>Parcourez les promotions par programme, filtrez par catégorie et gardez vos favoris de côté.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="footer" id="footer"></footer>
+  <script type="module">
+    import { initLayout, renderFooter } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { escapeHtml } from '/js/ui.js';
+
+    renderFooter(document.getElementById('footer'));
+    const user = await initLayout();
+    if (user) {
+      document.getElementById('hero-actions').innerHTML =
+        '<a class="btn btn-accent" href="/promotions.html">Voir les offres</a>';
+    }
+
+    const grid = document.getElementById('categories-grid');
+    try {
+      const { categories } = await api.get('/api/categories');
+      grid.innerHTML = categories.map((cat) => `
+        <a class="card cat-card" href="${user ? `/promotions.html?category=${encodeURIComponent(cat.slug)}` : '/login.html'}">
+          ${cat.image ? `<img src="${escapeHtml(cat.image)}" alt="${escapeHtml(cat.name)} — ${escapeHtml(cat.name_ar || '')}" loading="lazy">` : ''}
+          <div class="cat-card-body">
+            <h3>${escapeHtml(cat.name)}</h3>
+            ${cat.name_ar ? `<p class="cat-ar ar" lang="ar">${escapeHtml(cat.name_ar)}</p>` : ''}
+            ${cat.description ? `<p>${escapeHtml(cat.description)}</p>` : ''}
+          </div>
+        </a>`).join('');
+    } catch {
+      grid.innerHTML = '<p class="muted">Impossible de charger les programmes pour le moment.</p>';
+    }
+  </script>
+</body>
+</html>

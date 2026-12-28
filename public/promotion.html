@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offre — AOS-MIC</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main class="container">
+    <p style="margin: 1.25rem 0 0;"><a href="/promotions.html">← Toutes les offres</a></p>
+    <div id="detail" class="muted" style="padding: 2rem 0;">Chargement…</div>
+  </main>
+  <footer class="footer" id="footer"></footer>
+  <script type="module">
+    import { initLayout, renderFooter } from '/js/layout.js';
+    import { api } from '/js/api.js';
+    import { escapeHtml, formatDate } from '/js/ui.js';
+    import { statusBadge } from '/js/cards.js';
+
+    renderFooter(document.getElementById('footer'));
+    const user = await initLayout();
+    if (!user) location.replace('/login.html');
+
+    const detailEl = document.getElementById('detail');
+    const id = new URLSearchParams(location.search).get('id');
+
+    try {
+      if (!id) throw Object.assign(new Error('Promotion introuvable'), { status: 404 });
+      const { promotion: p } = await api.get(`/api/promotions/${encodeURIComponent(id)}`);
+      document.title = `${p.title} — AOS-MIC`;
+
+      const images = p.images.length ? p.images : (p.cover ? [{ id: 0, url: p.cover }] : []);
+      const facts = [
+        p.category ? ['Programme', `${escapeHtml(p.category.name)}${p.category.name_ar ? ` — <span class="ar" lang="ar">${escapeHtml(p.category.name_ar)}</span>` : ''}`] : null,
+        p.location ? ['Lieu', escapeHtml(p.location)] : null,
+        p.starts_at ? ['Débute le', formatDate(p.starts_at)] : null,
+        p.ends_at ? ['Valable jusqu\'au', formatDate(p.ends_at)] : null,
+        p.phone ? ['Téléphone', escapeHtml(p.phone)] : null,
+      ].filter(Boolean);
+
+      detailEl.className = '';
+      detailEl.innerHTML = `
+        <div class="page-head">
+          <div>
+            <h1>${escapeHtml(p.title)}</h1>
+            <p>${statusBadge(p)} ${p.featured ? '<span class="badge badge-featured">★ À la une</span>' : ''}</p>
+          </div>
+          <button type="button" class="btn ${p.is_favorite ? 'btn-accent' : 'btn-ghost'}" data-fav="${p.id}" id="fav-toggle">
+            ${p.is_favorite ? '♥ Dans mes favoris' : '♡ Ajouter aux favoris'}
+          </button>
+        </div>
+        <div class="detail-grid">
+          <div>
+            <div class="gallery-main">
+              ${images.length ? `<img id="gallery-main-img" src="${escapeHtml(images[0].url)}" alt="${escapeHtml(p.title)}">` : ''}
+            </div>
+            ${images.length > 1 ? `
+              <div class="gallery-thumbs" id="gallery-thumbs">
+                ${images.map((img, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-url="${escapeHtml(img.url)}" aria-label="Photo ${i + 1}"><img src="${escapeHtml(img.url)}" alt=""></button>`).join('')}
+              </div>` : ''}
+            ${p.description ? `<div class="card panel" style="margin-top: 1rem;"><p style="white-space: pre-line; margin: 0;">${escapeHtml(p.description)}</p></div>` : ''}
+          </div>
+          <div class="card panel">
+            <dl style="margin: 0;">
+              ${facts.map(([label, value]) => `<div class="detail-fact"><dt>${label}</dt><dd>${value}</dd></div>`).join('') || '<p class="muted">Aucun détail.</p>'}
+            </dl>
+            <div class="detail-actions">
+              ${p.link ? `<a class="btn btn-accent btn-block" href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer">Voir l'offre</a>` : ''}
+              ${p.phone ? `<a class="btn btn-green btn-block" href="tel:${escapeHtml(p.phone.replace(/[^0-9+]/g, ''))}">Appeler : ${escapeHtml(p.phone)}</a>` : ''}
+              ${p.location ? `<a class="btn btn-ghost btn-block" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(p.location)}" target="_blank" rel="noopener noreferrer">Ouvrir dans Maps</a>` : ''}
+            </div>
+          </div>
+        </div>`;
+
+      const thumbs = document.getElementById('gallery-thumbs');
+      thumbs?.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-url]');
+        if (!button) return;
+        document.getElementById('gallery-main-img').src = button.dataset.url;
+        thumbs.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === button));
+      });
+
+      const favToggle = document.getElementById('fav-toggle');
+      favToggle.addEventListener('click', async () => {
+        const isFav = favToggle.classList.contains('btn-accent');
+        favToggle.disabled = true;
+        try {
+          if (isFav) await api.delete(`/api/favorites/${p.id}`);
+          else await api.post(`/api/favorites/${p.id}`);
+          favToggle.className = `btn ${!isFav ? 'btn-accent' : 'btn-ghost'}`;
+          favToggle.textContent = !isFav ? '♥ Dans mes favoris' : '♡ Ajouter aux favoris';
+        } catch (err) {
+          favToggle.disabled = false;
+          detailEl.insertAdjacentHTML('afterbegin', `<p class="form-error">${escapeHtml(err.message)}</p>`);
+        }
+      });
+    } catch (err) {
+      detailEl.className = 'empty-state';
+      detailEl.innerHTML = `<h2>Offre introuvable</h2><p>${escapeHtml(err.message || 'Cette offre n\'existe plus ou a expiré.')}</p><p><a class="btn btn-primary" href="/promotions.html">Voir les offres</a></p>`;
+    }
+  </script>
+</body>
+</html>
